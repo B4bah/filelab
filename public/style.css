@@ -1,0 +1,26 @@
+:root { font-family: system-ui, sans-serif; color: #1c1c1c; }
+body { max-width: 62rem; margin: 0 auto; padding: 1rem; }
+h1 { margin-bottom: .2rem; }
+section { margin: 1.5rem 0; }
+.muted { color: #666; font-size: .9rem; }
+label { display: block; margin: .6rem 0; }
+label.inline, form.inline { display: inline-block; margin: 0 .8rem 0 0; }
+input[type=number], input[type=text] { padding: .3rem; }
+button { padding: .35rem .8rem; cursor: pointer; }
+.toolbar { margin-bottom: .6rem; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th, td { border-bottom: 1px solid #ddd; padding: .35rem .5rem; text-align: left; white-space: nowrap; }
+tr.selected { background: #eef4ff; }
+a.id { font-family: monospace; cursor: pointer; }
+.badge { padding: .1rem .5rem; border-radius: .6rem; font-size: .85rem; }
+.queued { background: #eee; }
+.running { background: #fff1c2; }
+.succeeded { background: #d5f2d5; }
+.failed { background: #f9d0d0; }
+#formMessage.error, #listMessage.error, .error-text { color: #b00020; }
+#formMessage.ok { color: #1a6b1a; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }
+dt { color: #666; }
+dd { margin: 0; word-break: break-all; }
+#detailResults img { max-width: 100%; border: 1px solid #ccc; margin-top: .6rem; }

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>filelab — огибающая звуковой записи</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Огибающая звуковой записи</h1>
+    <p id="serverInfo" class="muted">Проверяю сервер…</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>Новое задание</h2>
+      <form id="jobForm">
+        <label>WAV-файл (PCM 16 бит, моно, до 10 MiB)
+          <input type="file" id="fileInput" accept=".wav,audio/wav,audio/x-wav">
+        </label>
+        <label>Размер окна в отсчётах (windowFrames)
+          <input type="number" id="windowFrames" min="1" step="1" value="1000" required>
+        </label>
+        <p class="muted">Окон получается не больше 2000, поэтому windowFrames не меньше числа отсчётов / 2000.</p>
+        <button type="submit" id="submitBtn">Отправить</button>
+      </form>
+      <p id="formMessage" role="status"></p>
+    </section>
+
+    <section>
+      <h2>Задания</h2>
+      <div class="toolbar">
+        <button type="button" id="refreshBtn">Обновить</button>
+        <label class="inline"><input type="checkbox" id="autoRefresh" checked> автообновление раз в 2 с</label>
+        <form id="findForm" class="inline">
+          <input type="text" id="findId" placeholder="номер задания" maxlength="128" autocomplete="off">
+          <button type="submit">Найти</button>
+        </form>
+      </div>
+      <p id="listMessage" role="status"></p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Номер</th><th>Состояние</th><th>Принято</th><th>Ожидание</th><th>Обработка</th><th>Файл</th><th>Окно</th></tr>
+          </thead>
+          <tbody id="jobsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="detail" hidden>
+      <h2>Задание <span id="detailId"></span></h2>
+      <dl id="detailFields"></dl>
+      <div id="detailResults"></div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

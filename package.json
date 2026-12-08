@@ -1,0 +1,19 @@
+{
+  "name": "filelab",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Курсовая, тема 13: огибающая звуковой записи",
+  "scripts": {
+    "test": "node --test",
+    "api": "node server.mjs",
+    "worker": "node worker.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "multer": "^2.5.0"
+  }
+}
