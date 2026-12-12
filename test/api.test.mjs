@@ -171,6 +171,7 @@ test('приём: неверные параметры и файлы дают 400
     for (const [what, r] of cases) {
       assert.equal(r.status, 400, what);
       assert.ok(r.body.code && r.body.message, what);
+      assert.deepEqual(r.body.error, { code: r.body.code, message: r.body.message }, what); // вложенный вид как в api-examples.json
     }
     const noFiles = await fetch(`${e.base}/api/jobs`, { method: 'POST', body: new FormData() });
     assert.equal(noFiles.status, 400);

@@ -18,19 +18,19 @@ class HttpError extends Error {
 
 // Параметры темы 13. Неизвестные ключи игнорируем, в БД кладём только проверенное.
 function parseParams(raw) {
-  if (typeof raw !== 'string') throw new HttpError(400, 'bad_params', 'Поле params обязательно (строка JSON)');
+  if (typeof raw !== 'string') throw new HttpError(400, 'invalid_params', 'Поле params обязательно (строка JSON)');
   let obj;
   try {
     obj = JSON.parse(raw);
   } catch {
-    throw new HttpError(400, 'bad_params', 'Поле params — некорректный JSON');
+    throw new HttpError(400, 'invalid_params', 'Поле params — некорректный JSON');
   }
   if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) {
-    throw new HttpError(400, 'bad_params', 'params должен быть JSON-объектом');
+    throw new HttpError(400, 'invalid_params', 'params должен быть JSON-объектом');
   }
   const w = obj.windowFrames;
   if (typeof w !== 'number' || !Number.isSafeInteger(w) || w < 1) {
-    throw new HttpError(400, 'bad_params', 'windowFrames должен быть положительным целым числом');
+    throw new HttpError(400, 'invalid_params', 'windowFrames должен быть положительным целым числом');
   }
   return { windowFrames: w };
 }
@@ -43,6 +43,12 @@ function displayName(raw) {
   if (!decoded.includes('\uFFFD')) name = decoded;
   name = name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200);
   return name || 'input.wav';
+}
+
+// Ошибка отдаётся в двух видах сразу: вложенный error (так в api-examples.json) и плоские code/message
+// (так читает клиент). Оба описывают одно и то же.
+function sendError(res, status, code, message) {
+  res.status(status).json({ code, message, error: { code, message } });
 }
 
 function toApiJob({ row, files, results }) {
@@ -161,21 +167,21 @@ export function createApp(db) {
         },
       },
       (err) => {
-        if (err && !res.headersSent) res.status(404).json({ code: 'result_missing', message: 'Файл результата не найден на диске' });
+        if (err && !res.headersSent) sendError(res, 404, 'result_missing', 'Файл результата не найден на диске');
       },
     );
   });
 
   if (config.staticDir) app.use(express.static(config.staticDir));
 
-  app.use((req, res) => res.status(404).json({ code: 'not_found', message: 'Нет такого адреса' }));
+  app.use((req, res) => sendError(res, 404, 'not_found', 'Нет такого адреса'));
 
   // Четыре аргумента обязательны: так Express узнаёт обработчик ошибок
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
-    if (err instanceof HttpError) return res.status(err.status).json({ code: err.code, message: err.message });
+    if (err instanceof HttpError) return sendError(res, err.status, err.code, err.message);
     log('api.error', { message: String(err?.message ?? err) });
-    res.status(500).json({ code: 'internal_error', message: 'Внутренняя ошибка сервера' });
+    sendError(res, 500, 'internal_error', 'Внутренняя ошибка сервера');
   });
 
   return app;

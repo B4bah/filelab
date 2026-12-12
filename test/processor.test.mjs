@@ -143,3 +143,11 @@ test('CLI: успешный запуск, код 0', () => {
   assert.equal(res.status, 0);
   assert.equal(JSON.parse(res.stdout).windowCount, 3);
 });
+
+test('SVG: короткая запись получает читаемые деления, длинная — круглые', () => {
+  const tiny = renderSvg({ sampleRate: 8000, totalFrames: 5, windows: computeEnvelope(Int16Array.from([-4, 1, 3, -2, 0]), 2).windows });
+  assert.ok(tiny.includes('мс'), 'время короткой записи в миллисекундах');
+  assert.ok(!tiny.includes('0.000 с'));
+  const long = renderSvg({ sampleRate: 8000, totalFrames: 80000, windows: computeEnvelope(new Int16Array(80000), 80).windows });
+  for (const label of ['>20000<', '>40000<', '>80000<', '>2.500 с<', '>10.000 с<']) assert.ok(long.includes(label), label);
+});

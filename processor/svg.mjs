@@ -7,6 +7,22 @@ const M = { left: 84, right: 24, top: 40, bottom: 76 };
 
 const r = (v) => Number(v.toFixed(2));
 
+// «Круглый» шаг делений (1, 2, 5 × 10^k), но не меньше одного отсчёта
+function niceStep(raw) {
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const f = raw / p;
+  return Math.max(1, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p);
+}
+
+// Время под отсчётом: секунды для длинных записей, миллисекунды для коротких
+function fmtTime(frame, sampleRate) {
+  if (frame === 0) return '0 с';
+  const s = frame / sampleRate;
+  if (s >= 1) return `${s.toFixed(3)} с`;
+  const ms = s * 1000;
+  return `${ms.toFixed(ms >= 100 ? 0 : ms >= 10 ? 1 : 3)} мс`;
+}
+
 // opts.amplitude — задать шкалу вручную (нужно для сравнения двух картинок)
 export function renderSvg({ sampleRate, totalFrames, windows }, opts = {}) {
   const plotW = W - M.left - M.right;
@@ -36,16 +52,17 @@ export function renderSvg({ sampleRate, totalFrames, windows }, opts = {}) {
     out.push(`<text x="${M.left - 8}" y="${r(yy + 4)}" text-anchor="end" fill="#333">${Math.round(v)}</text>`);
   }
 
-  // Вертикальные линии сетки и подписи оси X: отсчёты и секунды
-  for (let k = 0; k <= 4; k++) {
-    const frame = Math.round((totalFrames * k) / 4);
+  // Вертикальные линии сетки и подписи оси X: отсчёты и время
+  const step = niceStep(totalFrames / 4);
+  const xTicks = [];
+  for (let f = 0; f <= totalFrames; f += step) xTicks.push(f);
+  if (totalFrames - xTicks.at(-1) >= step / 2) xTicks.push(totalFrames); // подписываем и правый край
+  for (const frame of xTicks) {
     const xx = r(x(frame));
     out.push(`<line x1="${xx}" y1="${M.top}" x2="${xx}" y2="${H - M.bottom}" stroke="#eeeeee"/>`);
-    const anchor = k === 0 ? 'start' : k === 4 ? 'end' : 'middle';
+    const anchor = frame === 0 ? 'start' : frame === totalFrames ? 'end' : 'middle';
     out.push(`<text x="${xx}" y="${H - M.bottom + 18}" text-anchor="${anchor}" fill="#333">${frame}</text>`);
-    out.push(
-      `<text x="${xx}" y="${H - M.bottom + 34}" text-anchor="${anchor}" fill="#777">${(frame / sampleRate).toFixed(3)} с</text>`,
-    );
+    out.push(`<text x="${xx}" y="${H - M.bottom + 34}" text-anchor="${anchor}" fill="#777">${fmtTime(frame, sampleRate)}</text>`);
   }
 
   // Рамка и названия осей
