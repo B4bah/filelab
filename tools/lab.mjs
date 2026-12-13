@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Помощник для испытаний. Использование:
-//   node tools/lab.mjs submit [--count N] [--window W] [--file f.wav] [--bad] [--params '<сырой JSON>']
+//   node tools/lab.mjs submit [--append] [--count N] [--window W] [--file f.wav] [--bad] [--params '<сырой JSON>']
 //   node tools/lab.mjs watch [id ...]     следит за заданиями (без аргументов: за последними отправленными)
 //   node tools/lab.mjs show [id]          одно задание целиком
 //   node tools/lab.mjs list               последние задания одной строкой
@@ -19,7 +19,7 @@ const rest = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (!a.startsWith('--')) rest.push(a);
-  else if (['bad', 'all'].includes(a.slice(2))) opts[a.slice(2)] = true;
+  else if (['bad', 'all', 'append'].includes(a.slice(2))) opts[a.slice(2)] = true;
   else opts[a.slice(2)] = argv[++i];
 }
 const BASE = (opts.base ?? process.env.BASE ?? 'http://127.0.0.1').replace(/\/$/, '');
@@ -60,42 +60,72 @@ async function submit() {
       console.log(`${hms()}  ${res.status}  ${JSON.stringify(body)}`);
     }
   }
-  if (ids.length) writeFileSync(LAST, JSON.stringify(ids));
+  if (ids.length) writeFileSync(LAST, JSON.stringify(opts.append ? [...lastIds(), ...ids] : ids));
 }
 
 // ---------- watch ----------
 async function watch() {
   const ids = pickIds();
   if (!ids.length) return console.log('нет заданий: передай номера или сначала сделай submit');
+
+  // Не допускаем буквальные подсказки из документации вроде ID_ПЕРВОГО.
+  // Такой ввод раньше заставлял watch молча ждать до пяти минут.
+  const invalidIds = ids.filter((id) => typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id));
+  if (invalidIds.length) {
+    throw new Error(`watch: некорректный ID: ${invalidIds.join(', ')}. Передай реальные ID из вывода submit или s10-submit.txt.`);
+  }
+
   const prev = new Map();
   const final = new Set();
   let maxRunning = 0;
   let apiDown = false;
+  let missingSnapshots = 0;
   const end = Date.now() + 5 * 60_000;
   while (final.size < ids.length && Date.now() < end) {
-    let running = 0;
-    for (const id of ids) {
-      let r;
-      try {
-        r = await getJson(`/api/jobs/${id}`);
-        if (apiDown) { console.log(`${hms()}  API снова отвечает`); apiDown = false; }
-      } catch {
-        if (!apiDown) { console.log(`${hms()}  API недоступен (жду)`); apiDown = true; }
-        continue;
+    let snapshot;
+    try {
+      // Все состояния получаем одним HTTP-запросом и одним SQL-снимком.
+      // Последовательные GET /api/jobs/:id нельзя складывать: между ними состояние меняется.
+      const response = await fetch(`${BASE}/api/jobs`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      snapshot = await response.json();
+      if (apiDown) { console.log(`${hms()}  API снова отвечает`); apiDown = false; }
+    } catch {
+      if (!apiDown) { console.log(`${hms()}  API недоступен (жду)`); apiDown = true; }
+      await sleep(150);
+      continue;
+    }
+
+    const byId = new Map((snapshot.jobs ?? []).map((job) => [job.id, job]));
+    const missingIds = ids.filter((id) => !byId.has(id));
+    if (missingIds.length) {
+      missingSnapshots++;
+      if (missingSnapshots >= 3) {
+        throw new Error(`watch: ID не найдены среди последних ${snapshot.jobs?.length ?? 0} заданий: ${missingIds.join(', ')}. Проверь ID из s10-submit.txt.`);
       }
-      const job = r.body;
+    } else {
+      missingSnapshots = 0;
+    }
+
+    const running = ids.filter((id) => byId.get(id)?.state === 'running').length;
+    maxRunning = Math.max(maxRunning, running);
+
+    for (const id of ids) {
+      const job = byId.get(id);
       if (!job?.state) continue;
-      if (job.state === 'running') running++;
       if (prev.get(id) !== job.state) {
         console.log(`${hms()}  ${short(id)}  ${prev.get(id) ?? '·'} → ${job.state}${job.error ? `  (${job.error.code})` : ''}`);
         prev.set(id, job.state);
       }
       if (job.state === 'succeeded' || job.state === 'failed') final.add(id);
     }
-    maxRunning = Math.max(maxRunning, running);
     await sleep(150);
   }
-  console.log(`\nОдновременно running (максимум по опросам): ${maxRunning}\n`);
+  if (final.size < ids.length) {
+    const pending = ids.filter((id) => !final.has(id));
+    throw new Error(`watch: истекло 5 минут ожидания конечного состояния: ${pending.join(', ')}.`);
+  }
+  console.log(`\nОдновременно running (максимум по снимкам GET /api/jobs): ${maxRunning}\n`);
   await report(ids);
 }
 

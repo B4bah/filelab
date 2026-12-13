@@ -21,8 +21,11 @@ die() { printf 'ОШИБКА: %s\n' "$*" >&2; exit 1; }
 command -v npm >/dev/null || die "нет npm"
 command -v nginx >/dev/null || die "не установлен nginx (sudo apt install nginx)"
 command -v curl >/dev/null || die "нет curl"
-NODE_MAJOR="$("$NODE" -p 'process.versions.node.split(".")[0]')"
-[ "$NODE_MAJOR" -ge 22 ] || die "нужен Node 22 или новее (встроенный node:sqlite), найден $NODE_MAJOR"
+# Минимум — Node.js 22.13.0: с этой версии node:sqlite доступен без флага --experimental-sqlite.
+# Сам API всё ещё помечен experimental; проверяем фактическую доступность DatabaseSync.
+if ! NODE_NO_WARNINGS=1 "$NODE" -e 'const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(":memory:"); db.prepare("SELECT 1").get(); db.close();' >/dev/null 2>&1; then
+  die "нужен Node.js >=22.13.0 с доступным node:sqlite (DatabaseSync, без флага); найден $($NODE --version)"
+fi
 
 # Явный список того, что попадает в выпуск: лишнее из репозитория на сервер не уезжает
 FILES=(server.mjs worker.mjs package.json package-lock.json VERSION)

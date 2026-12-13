@@ -1,0 +1,971 @@
+1.1:
+❯ node tools/make-wav.mjs contract /tmp/c.wav
+    node tools/lab.mjs submit --file /tmp/c.wav --window 2
+    node tools/lab.mjs watch
+    ID=$(node tools/lab.mjs last)
+    curl -s localhost/api/jobs/$ID/results/envelope.json | node -e '
+      const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+      console.log("минимумы:", d.windows.map(w => w.min), "максимумы:", d.windows.map(w => w.max));
+      console.log("последнее окно:", d.windows.at(-1));'
+записан /tmp/c.wav: 5 отсчётов
+14:48:09.562  202  564cd547-1bf2-4fe9-9f86-ba9bf40b5e42  queued
+14:48:09.677  564cd547  · → queued
+14:48:09.988  564cd547  queued → running
+14:48:15.061  564cd547  running → succeeded
+
+Одновременно running (максимум по опросам): 1
+
+| id | состояние | принято (createdAt) | начато (startedAt) | закончено (finishedAt) | ожидание, с | обработка, с | ошибка |
+|---|---|---|---|---|---|---|---|
+| 564cd547-1bf2-4fe9-9f86-ba9bf40b5e42 | succeeded | 2026-12-13T14:48:09.551Z | 2026-12-13T14:48:09.836Z | 2026-12-13T14:48:14.933Z | 0.28 | 5.10 | — |
+минимумы: [ -4, -2, 0 ] максимумы: [ 1, 3, 0 ]
+последнее окно: { startFrame: 4, endFrame: 5, min: 0, max: 0 }
+
+
+
+
+
+1.2:
+❯ for W in 1 3 5; do node tools/lab.mjs submit --file /tmp/c.wav --window $W; done
+    node tools/lab.mjs watch
+14:49:03.761  202  b141746d-b0cb-4006-a454-72fb6b8774b7  queued
+14:49:03.885  202  17dac09a-40ea-47ef-ab20-52668c37c08c  queued
+14:49:04.019  202  80e58080-4669-4c03-a072-b3a117416d00  queued
+14:49:04.132  80e58080  · → queued
+14:49:14.119  80e58080  queued → running
+14:49:19.197  80e58080  running → succeeded
+
+Одновременно running (максимум по опросам): 1
+
+| id | состояние | принято (createdAt) | начато (startedAt) | закончено (finishedAt) | ожидание, с | обработка, с | ошибка |
+|---|---|---|---|---|---|---|---|
+| 80e58080-4669-4c03-a072-b3a117416d00 | succeeded | 2026-12-13T14:49:04.009Z | 2026-12-13T14:49:14.090Z | 2026-12-13T14:49:19.170Z | 10.08 | 5.08 | — |
+
+
+
+
+
+
+
+
+2:
+❯ node tools/lab.mjs list | tail -2
+    node tools/lab.mjs submit --window 0
+    node tools/lab.mjs submit --params '{oops'
+    node tools/lab.mjs list | tail -2
+
+всего показано: 48, running сейчас: 0
+14:50:14.838  400  {"code":"invalid_params","message":"windowFrames должен быть положительным целым числом","error":{"code":"invalid_params","message":"windowFrames должен быть положительным целым числом"}}
+14:50:15.003  400  {"code":"invalid_params","message":"Поле params — некорректный JSON","error":{"code":"invalid_params","message":"Поле params — некорректный JSON"}}
+
+всего показано: 48, running сейчас: 0
+
+
+
+
+
+
+
+
+3:
+❯ node tools/lab.mjs submit --bad                         # мусор вместо WAV
+    node tools/lab.mjs watch
+    : > /tmp/empty.wav
+    node tools/lab.mjs submit --file /tmp/empty.wav         # пустой файл
+    node tools/lab.mjs watch
+    node tools/lab.mjs submit                               # нормальное задание ПОСЛЕ плохих
+    node tools/lab.mjs watch
+    curl -s -o /dev/null -w "health: %{http_code}\n" localhost/api/health
+14:50:52.029  202  5bf60743-1780-4809-b616-c04a11c7aafb  queued
+14:50:52.132  5bf60743  · → queued
+14:50:52.287  5bf60743  queued → running
+14:50:57.200  5bf60743  running → failed  (not_wav)
+
+Одновременно running (максимум по опросам): 1
+
+| id | состояние | принято (createdAt) | начато (startedAt) | закончено (finishedAt) | ожидание, с | обработка, с | ошибка |
+|---|---|---|---|---|---|---|---|
+| 5bf60743-1780-4809-b616-c04a11c7aafb | failed | 2026-12-13T14:50:52.019Z | 2026-12-13T14:50:52.123Z | 2026-12-13T14:50:57.177Z | 0.10 | 5.05 | not_wav |
+14:50:57.459  202  7c415061-3f75-43e4-9991-35c533c9f0aa  queued
+14:50:57.556  7c415061  · → queued
+14:50:57.712  7c415061  queued → running
+14:51:02.782  7c415061  running → failed  (empty)
+
+Одновременно running (максимум по опросам): 1
+
+| id | состояние | принято (createdAt) | начато (startedAt) | закончено (finishedAt) | ожидание, с | обработка, с | ошибка |
+|---|---|---|---|---|---|---|---|
+| 7c415061-3f75-43e4-9991-35c533c9f0aa | failed | 2026-12-13T14:50:57.454Z | 2026-12-13T14:50:57.634Z | 2026-12-13T14:51:02.691Z | 0.18 | 5.06 | empty |
+14:51:03.053  202  4c38b3c6-1b6a-43a1-8ee7-4b90a487683e  queued
+14:51:03.170  4c38b3c6  · → running
+14:51:08.408  4c38b3c6  running → succeeded
+
+Одновременно running (максимум по опросам): 1
+
+| id | состояние | принято (createdAt) | начато (startedAt) | закончено (finishedAt) | ожидание, с | обработка, с | ошибка |
+|---|---|---|---|---|---|---|---|
+| 4c38b3c6-1b6a-43a1-8ee7-4b90a487683e | succeeded | 2026-12-13T14:51:03.047Z | 2026-12-13T14:51:03.150Z | 2026-12-13T14:51:08.276Z | 0.10 | 5.13 | — |
+health: 200
+
+
+
+
+
+
+
+
+
+4:
+❯ setenv TEST_DELAY_MS 4000
+    node tools/make-wav.mjs sine /tmp/s.wav
+MAX_CONCURRENCY=1
+JOB_TIMEOUT_MS=120000
+TEST_DELAY_MS=4000
+записан /tmp/s.wav: 80000 отсчётов
+
+
+
+
+
+
+
+
+5:
+❯ setenv MAX_CONCURRENCY 1
+    setenv TEST_DELAY_MS 2500
+    node tools/lab.mjs submit --count 4
+    node tools/lab.mjs watch | tee ~/evidence/s05.txt
+MAX_CONCURRENCY=1
+JOB_TIMEOUT_MS=120000
+TEST_DELAY_MS=4000
+MAX_CONCURRENCY=1
+JOB_TIMEOUT_MS=120000
+TEST_DELAY_MS=2500
+15:50:30.640  202  98f0dc7d-2ee3-4e34-984b-32b24d83f764  queued
+15:50:30.664  202  db0d2cde-7e8c-4e3f-b46d-470036c785a5  queued
+15:50:30.686  202  a895cfa9-f4be-4d64-b83b-fd599b8a1bab  queued
+15:50:30.697  202  c36e24f7-0799-4681-b974-f5f240a50747  queued
+15:50:30.840  98f0dc7d  · → queued
+15:50:30.854  db0d2cde  · → queued
+15:50:30.864  a895cfa9  · → queued
+15:50:30.874  c36e24f7  · → queued
+15:50:31.210  98f0dc7d  queued → running
+15:50:33.805  98f0dc7d  running → succeeded
+15:50:33.806  db0d2cde  queued → running
+15:50:36.379  db0d2cde  running → succeeded
+15:50:36.382  a895cfa9  queued → running
+15:50:39.095  a895cfa9  running → succeeded
+15:50:39.098  c36e24f7  queued → running
+15:50:41.685  c36e24f7  running → succeeded
+
+Одновременно running (максимум по опросам): 1
+
+| id | состояние | принято (createdAt) | начато (startedAt) | закончено (finishedAt) | ожидание, с | обработка, с | ошибка |
+|---|---|---|---|---|---|---|---|
+| 98f0dc7d-2ee3-4e34-984b-32b24d83f764 | succeeded | 2026-12-13T15:50:30.631Z | 2026-12-13T15:50:31.090Z | 2026-12-13T15:50:33.735Z | 0.46 | 2.65 | — |
+| db0d2cde-7e8c-4e3f-b46d-470036c785a5 | succeeded | 2026-12-13T15:50:30.649Z | 2026-12-13T15:50:33.736Z | 2026-12-13T15:50:36.349Z | 3.09 | 2.61 | — |
+| a895cfa9-f4be-4d64-b83b-fd599b8a1bab | succeeded | 2026-12-13T15:50:30.684Z | 2026-12-13T15:50:36.350Z | 2026-12-13T15:50:39.030Z | 5.67 | 2.68 | — |
+| c36e24f7-0799-4681-b974-f5f240a50747 | succeeded | 2026-12-13T15:50:30.695Z | 2026-12-13T15:50:39.030Z | 2026-12-13T15:50:41.633Z | 8.34 | 2.60 | — |
+
+
+
+
+
+
+
+
+
+
+
+6:
+❯ setenv MAX_CONCURRENCY 2
+    node tools/lab.mjs submit --count 4
+    for i in 1 2 3 4 5; do curl -s -o /dev/null -w "health: %{http_code} за %{time_total} с\n" localhost/api/health; sleep 0.4; done
+    node tools/lab.mjs watch | tee ~/evidence/s06.txt
+MAX_CONCURRENCY=2
+JOB_TIMEOUT_MS=120000
+TEST_DELAY_MS=4000
+15:53:36.681  202  3cce35fc-e5f3-4e43-8c61-63beb482cee2  queued
+15:53:36.691  202  851498a1-ece2-4813-8f9a-47c2dc2952d8  queued
+15:53:36.697  202  d484f88d-fbdd-463d-bc68-55fe9e3a35ef  queued
+15:53:36.714  202  235a065c-aa3b-48bd-a315-4cf51ee62227  queued
+health: 200 за 0.003034 с
+health: 200 за 0.001309 с
+health: 200 за 0.001993 с
+health: 200 за 0.001473 с
+health: 200 за 0.001648 с
+15:53:38.986  3cce35fc  · → running
+15:53:38.992  851498a1  · → running
+15:53:38.994  d484f88d  · → queued
+15:53:38.996  235a065c  · → queued
+15:53:41.241  851498a1  running → succeeded
+15:53:41.248  d484f88d  queued → running
+15:53:41.268  235a065c  queued → running
+15:53:41.421  3cce35fc  running → succeeded
+15:53:45.428  d484f88d  running → succeeded
+15:53:45.430  235a065c  running → succeeded
+
+Одновременно running (максимум по опросам): 3
+
+| id | состояние | принято (createdAt) | начато (startedAt) | закончено (finishedAt) | ожидание, с | обработка, с | ошибка |
+|---|---|---|---|---|---|---|---|
+| 3cce35fc-e5f3-4e43-8c61-63beb482cee2 | succeeded | 2026-12-13T15:53:36.673Z | 2026-12-13T15:53:37.116Z | 2026-12-13T15:53:41.236Z | 0.44 | 4.12 | — |
+| 851498a1-ece2-4813-8f9a-47c2dc2952d8 | succeeded | 2026-12-13T15:53:36.690Z | 2026-12-13T15:53:37.123Z | 2026-12-13T15:53:41.232Z | 0.43 | 4.11 | — |
+| d484f88d-fbdd-463d-bc68-55fe9e3a35ef | succeeded | 2026-12-13T15:53:36.696Z | 2026-12-13T15:53:41.232Z | 2026-12-13T15:53:45.363Z | 4.54 | 4.13 | — |
+| 235a065c-aa3b-48bd-a315-4cf51ee62227 | succeeded | 2026-12-13T15:53:36.711Z | 2026-12-13T15:53:41.236Z | 2026-12-13T15:53:45.361Z | 4.53 | 4.13 | — |
+
+
+
+
+
+
+
+
+7:
+❯ setenv MAX_CONCURRENCY 1
+    setenv TEST_DELAY_MS 2000
+    sudo systemctl stop filelab-worker
+    node tools/lab.mjs submit --count 3
+    node tools/lab.mjs list | tail -5               # три queued
+    curl -s localhost/api/jobs | head -c 200; echo  # API работает и показывает очередь
+    sudo systemctl start filelab-worker
+    node tools/lab.mjs watch
+MAX_CONCURRENCY=1
+JOB_TIMEOUT_MS=120000
+TEST_DELAY_MS=4000
+MAX_CONCURRENCY=1
+JOB_TIMEOUT_MS=120000
+TEST_DELAY_MS=2000
+15:54:17.882  202  03b6efed-eac1-451d-b2c7-095a8fa8bc3b  queued
+15:54:17.891  202  cc4f0f4a-412c-474b-8ea6-a84ce31b32a5  queued
+15:54:17.900  202  216974eb-ab4a-4e47-bd9d-b60e9a198f76  queued
+03b6efed  queued     2026-12-13T15:54:17.873Z
+cc4f0f4a  queued     2026-12-13T15:54:17.889Z
+216974eb  queued     2026-12-13T15:54:17.897Z
+
+всего показано: 70, running сейчас: 0
+{"jobs":[{"id":"216974eb-ab4a-4e47-bd9d-b60e9a198f76","state":"queued","createdAt":"2026-12-13T15:54:17.897Z","startedAt":null,"finishedAt":null,"error":null,"results":[],"params":{"windowFrames":80},
+15:54:18.277  03b6efed  · → running
+15:54:18.285  cc4f0f4a  · → queued
+15:54:18.292  216974eb  · → queued
+15:54:20.501  03b6efed  running → succeeded
+15:54:20.503  cc4f0f4a  queued → running
+15:54:22.541  cc4f0f4a  running → succeeded
+15:54:22.545  216974eb  queued → running
+15:54:24.588  216974eb  running → succeeded
+
+Одновременно running (максимум по опросам): 1
+
+| id | состояние | принято (createdAt) | начато (startedAt) | закончено (finishedAt) | ожидание, с | обработка, с | ошибка |
+|---|---|---|---|---|---|---|---|
+| 03b6efed-eac1-451d-b2c7-095a8fa8bc3b | succeeded | 2026-12-13T15:54:17.873Z | 2026-12-13T15:54:18.239Z | 2026-12-13T15:54:20.349Z | 0.37 | 2.11 | — |
+| cc4f0f4a-412c-474b-8ea6-a84ce31b32a5 | succeeded | 2026-12-13T15:54:17.889Z | 2026-12-13T15:54:20.350Z | 2026-12-13T15:54:22.449Z | 2.46 | 2.10 | — |
+| 216974eb-ab4a-4e47-bd9d-b60e9a198f76 | succeeded | 2026-12-13T15:54:17.897Z | 2026-12-13T15:54:22.449Z | 2026-12-13T15:54:24.567Z | 4.55 | 2.12 | — |
+
+
+
+
+
+
+
+
+
+8:
+❯ setenv MAX_CONCURRENCY 1
+    setenv TEST_DELAY_MS 8000
+    node tools/lab.mjs submit --count 2             # A пойдёт в running, B будет ждать
+    sleep 2
+    node tools/lab.mjs list | tail -4               # УБЕДИСЬ: один running и один queued
+    MAIN=$(mainpid); CHILD=$(childpid); echo "обработчик=$MAIN  дочерний процесс=$CHILD"
+    ps -o pid,ppid,user,args -p $MAIN,$CHILD
+    sudo kill -9 $MAIN
+    sleep 1
+    ps -p $CHILD >/dev/null && echo "дочерний процесс ЖИВ" || echo "дочерний процесс завершён"
+    sleep 4
+    systemctl status filelab-worker --no-pager | head -8     # служба снова active, другой Main PID
+    node tools/lab.mjs watch
+    sudo journalctl -u filelab-worker --since "-3min" --no-pager -o cat | grep -E "recover|interrupted|orphan|started|stopp"
+MAX_CONCURRENCY=1
+JOB_TIMEOUT_MS=120000
+TEST_DELAY_MS=2000
+MAX_CONCURRENCY=1
+JOB_TIMEOUT_MS=120000
+TEST_DELAY_MS=8000
+15:55:08.737  202  e1bc8c48-b700-499a-82dc-a9b5ebf597e8  queued
+15:55:08.755  202  36ef1a99-21a0-4250-948c-d27262dd06d0  queued
+e1bc8c48  running    2026-12-13T15:55:08.731Z
+36ef1a99  queued     2026-12-13T15:55:08.751Z
+
+всего показано: 72, running сейчас: 1
+обработчик=15569  дочерний процесс=15586
+    PID    PPID USER     COMMAND
+  15569       1 filelab  /usr/local/bin/node --disable-warning=ExperimentalWarning /opt/filelab/worker.mjs
+  15586   15569 filelab  /opt/node24/bin/node /opt/filelab/processor/run.mjs /var/lib/filelab/jobs/e1bc8c48-b700-499a-82dc-a9b5ebf597e8/in/input.wav 80 /var/lib/filelab/jobs/e1bc8c48-b700-499a-82dc-a9b5ebf597e8/out
+дочерний процесс завершён
+● filelab-worker.service - filelab обработчик очереди (тема 13)
+     Loaded: loaded (/etc/systemd/system/filelab-worker.service; enabled; preset: enabled)
+     Active: active (running) since Sun 2026-12-13 15:55:14 UTC; 1s ago
+   Main PID: 15627 (MainThread)
+      Tasks: 14 (limit: 5024)
+     Memory: 21.5M (peak: 21.8M)
+        CPU: 104ms
+     CGroup: /system.slice/filelab-worker.service
+15:55:16.486  e1bc8c48  · → failed  (interrupted)
+15:55:16.492  36ef1a99  · → running
+15:55:22.749  36ef1a99  running → succeeded
+
+Одновременно running (максимум по опросам): 1
+
+| id | состояние | принято (createdAt) | начато (startedAt) | закончено (finishedAt) | ожидание, с | обработка, с | ошибка |
+|---|---|---|---|---|---|---|---|
+| e1bc8c48-b700-499a-82dc-a9b5ebf597e8 | failed | 2026-12-13T15:55:08.731Z | 2026-12-13T15:55:09.174Z | 2026-12-13T15:55:14.448Z | 0.44 | 5.27 | interrupted |
+| 36ef1a99-21a0-4250-948c-d27262dd06d0 | succeeded | 2026-12-13T15:55:08.751Z | 2026-12-13T15:55:14.453Z | 2026-12-13T15:55:22.595Z | 5.70 | 8.14 | — |
+{"ts":"2026-12-13T15:52:58.973Z","event":"worker.stopping","signal":"SIGTERM","running":0}
+{"ts":"2026-12-13T15:52:58.973Z","event":"worker.stopped"}
+{"ts":"2026-12-13T15:52:59.052Z","event":"worker.recovered","interrupted":0}
+{"ts":"2026-12-13T15:52:59.054Z","event":"worker.started","pid":15326,"version":"0.3.1","maxConcurrency":1,"jobTimeoutMs":120000}
+{"ts":"2026-12-13T15:53:36.501Z","event":"worker.stopping","signal":"SIGTERM","running":0}
+{"ts":"2026-12-13T15:53:36.501Z","event":"worker.stopped"}
+{"ts":"2026-12-13T15:53:36.615Z","event":"worker.recovered","interrupted":0}
+{"ts":"2026-12-13T15:53:36.615Z","event":"worker.started","pid":15357,"version":"0.3.1","maxConcurrency":2,"jobTimeoutMs":120000}
+{"ts":"2026-12-13T15:53:37.123Z","event":"job.started","jobId":"3cce35fc-e5f3-4e43-8c61-63beb482cee2","pid":15375,"queueWaitMs":450,"testDelayMs":4000}
+{"ts":"2026-12-13T15:53:37.124Z","event":"job.started","jobId":"851498a1-ece2-4813-8f9a-47c2dc2952d8","pid":15376,"queueWaitMs":434,"testDelayMs":4000}
+{"ts":"2026-12-13T15:53:41.235Z","event":"job.started","jobId":"d484f88d-fbdd-463d-bc68-55fe9e3a35ef","pid":15406,"queueWaitMs":4539,"testDelayMs":4000}
+{"ts":"2026-12-13T15:53:41.240Z","event":"job.started","jobId":"235a065c-aa3b-48bd-a315-4cf51ee62227","pid":15407,"queueWaitMs":4529,"testDelayMs":4000}
+{"ts":"2026-12-13T15:54:17.679Z","event":"worker.stopping","signal":"SIGTERM","running":0}
+{"ts":"2026-12-13T15:54:17.680Z","event":"worker.stopped"}
+{"ts":"2026-12-13T15:54:18.238Z","event":"worker.recovered","interrupted":0}
+{"ts":"2026-12-13T15:54:18.239Z","event":"worker.started","pid":15494,"version":"0.3.1","maxConcurrency":1,"jobTimeoutMs":120000}
+{"ts":"2026-12-13T15:54:18.242Z","event":"job.started","jobId":"03b6efed-eac1-451d-b2c7-095a8fa8bc3b","pid":15509,"queueWaitMs":369,"testDelayMs":2000}
+{"ts":"2026-12-13T15:54:20.352Z","event":"job.started","jobId":"cc4f0f4a-412c-474b-8ea6-a84ce31b32a5","pid":15516,"queueWaitMs":2463,"testDelayMs":2000}
+{"ts":"2026-12-13T15:54:22.451Z","event":"job.started","jobId":"216974eb-ab4a-4e47-bd9d-b60e9a198f76","pid":15523,"queueWaitMs":4554,"testDelayMs":2000}
+{"ts":"2026-12-13T15:55:08.539Z","event":"worker.stopping","signal":"SIGTERM","running":0}
+{"ts":"2026-12-13T15:55:08.539Z","event":"worker.stopped"}
+{"ts":"2026-12-13T15:55:08.671Z","event":"worker.recovered","interrupted":0}
+{"ts":"2026-12-13T15:55:08.674Z","event":"worker.started","pid":15569,"version":"0.3.1","maxConcurrency":1,"jobTimeoutMs":120000}
+{"ts":"2026-12-13T15:55:09.181Z","event":"job.started","jobId":"e1bc8c48-b700-499a-82dc-a9b5ebf597e8","pid":15586,"queueWaitMs":450,"testDelayMs":8000}
+{"ts":"2026-12-13T15:55:14.450Z","event":"job.failed","jobId":"e1bc8c48-b700-499a-82dc-a9b5ebf597e8","code":"interrupted","message":"Обработчик был остановлен во время выполнения задания","reason":"recovery","pid":15586}
+{"ts":"2026-12-13T15:55:14.452Z","event":"worker.recovered","interrupted":1}
+{"ts":"2026-12-13T15:55:14.453Z","event":"worker.started","pid":15627,"version":"0.3.1","maxConcurrency":1,"jobTimeoutMs":120000}
+{"ts":"2026-12-13T15:55:14.461Z","event":"job.started","jobId":"36ef1a99-21a0-4250-948c-d27262dd06d0","pid":15634,"queueWaitMs":5710,"testDelayMs":8000}
+
+
+
+
+
+
+
+
+
+9:
+❯ setenv MAX_CONCURRENCY 1
+    setenv TEST_DELAY_MS 5000
+    node tools/lab.mjs submit
+    sleep 1
+    echo "обработчик до: $(mainpid)"
+    sudo systemctl restart filelab-api
+    echo "обработчик после: $(mainpid)"                      # должен совпасть
+    node tools/lab.mjs watch
+    ID=$(node tools/lab.mjs last); joblog $ID
+MAX_CONCURRENCY=1
+JOB_TIMEOUT_MS=120000
+TEST_DELAY_MS=8000
+MAX_CONCURRENCY=1
+JOB_TIMEOUT_MS=120000
+TEST_DELAY_MS=5000
+15:55:51.433  202  1800ef0e-42ff-4dde-b123-d9962acbafac  queued
+обработчик до: 15691
+обработчик после: 15691
+15:55:52.828  1800ef0e  · → running
+15:55:56.990  1800ef0e  running → succeeded
+
+Одновременно running (максимум по опросам): 1
+
+| id | состояние | принято (createdAt) | начато (startedAt) | закончено (finishedAt) | ожидание, с | обработка, с | ошибка |
+|---|---|---|---|---|---|---|---|
+| 1800ef0e-42ff-4dde-b123-d9962acbafac | succeeded | 2026-12-13T15:55:51.425Z | 2026-12-13T15:55:51.837Z | 2026-12-13T15:55:56.961Z | 0.41 | 5.12 | — |
+{"ts":"2026-12-13T15:55:51.426Z","event":"job.accepted","jobId":"1800ef0e-42ff-4dde-b123-d9962acbafac","bytes":160044,"windowFrames":80}
+{"ts":"2026-12-13T15:55:51.843Z","event":"job.started","jobId":"1800ef0e-42ff-4dde-b123-d9962acbafac","pid":15708,"queueWaitMs":418,"testDelayMs":5000}
+{"ts":"2026-12-13T15:55:56.961Z","event":"job.succeeded","jobId":"1800ef0e-42ff-4dde-b123-d9962acbafac","pid":15708,"runMs":5119,"results":["envelope.json","waveform.svg"]}
+
+
+
+
+
+
+
+
+
+10:
+❯ setenv TEST_DELAY_MS 20000
+    node tools/lab.mjs submit --count 2
+    sleep 2; node tools/lab.mjs list | tail -3               # один running, один queued
+    sudo reboot
+MAX_CONCURRENCY=1
+JOB_TIMEOUT_MS=120000
+TEST_DELAY_MS=20000
+15:58:09.438  202  b643bc84-622c-4247-9fef-00683bf4f43d  queued
+❯ cd ~/filelab
+systemctl is-enabled filelab-api filelab-worker nginx
+systemctl is-active filelab-api filelab-worker nginx
+node tools/lab.mjs list
+enabled
+enabled
+enabled
+active
+active
+active
+fd850759  succeeded  2026-12-11T20:02:19.203Z
+10308c26  succeeded  2026-12-11T21:17:55.384Z
+2f36cb44  succeeded  2026-12-11T21:36:08.214Z
+b14f96af  failed     2026-12-11T21:50:17.942Z  not_wav
+db806b03  failed     2026-12-11T21:51:26.828Z  empty
+32ae836f  succeeded  2026-12-11T21:51:54.546Z
+e0cfd949  succeeded  2026-12-11T21:58:51.845Z
+6784a2bf  succeeded  2026-12-11T21:58:51.868Z
+ce038f19  succeeded  2026-12-11T21:58:51.882Z
+a6f28d3b  succeeded  2026-12-11T21:58:51.903Z
+b2614fa8  succeeded  2026-12-11T21:59:50.937Z
+d18daa53  succeeded  2026-12-11T21:59:50.958Z
+6eacbb4c  succeeded  2026-12-11T21:59:50.970Z
+04579b4a  succeeded  2026-12-11T21:59:50.983Z
+5d0bbcd9  succeeded  2026-12-11T22:06:33.115Z
+0f058f8e  succeeded  2026-12-11T22:06:33.133Z
+1f0690e6  succeeded  2026-12-11T22:06:33.145Z
+fd65e6f3  succeeded  2026-12-11T22:08:54.705Z
+38ed49f0  succeeded  2026-12-11T22:08:54.726Z
+bb9a3e44  succeeded  2026-12-11T22:37:59.508Z
+54f8c822  succeeded  2026-12-11T22:37:59.544Z
+0b06c37a  succeeded  2026-12-11T22:47:33.300Z
+13da1a39  succeeded  2026-12-11T22:50:31.889Z
+4f95f993  succeeded  2026-12-11T22:50:31.914Z
+73f429fb  succeeded  2026-12-11T23:04:39.403Z
+f17e8dad  succeeded  2026-12-11T23:04:39.438Z
+4420bc01  succeeded  2026-12-11T23:45:41.056Z
+8a176373  succeeded  2026-12-12T23:46:42.230Z
+56970395  succeeded  2026-12-12T23:46:42.258Z
+d5e833c7  succeeded  2026-12-12T23:47:21.358Z
+36017695  succeeded  2026-12-12T23:47:21.382Z
+96d0fe97  succeeded  2026-12-12T23:47:55.387Z
+5a4fd702  succeeded  2026-12-12T23:47:55.406Z
+a526b6a2  succeeded  2026-12-12T23:50:11.530Z
+7df012ea  succeeded  2026-12-12T23:50:11.547Z
+2d92095b  succeeded  2026-12-12T23:52:01.012Z
+8f1bc643  succeeded  2026-12-12T23:52:01.037Z
+269ab157  succeeded  2026-12-13T02:19:15.320Z
+cf3e7cd7  succeeded  2026-12-13T02:19:15.349Z
+7dd4c79d  succeeded  2026-12-13T02:22:07.145Z
+ad19d122  succeeded  2026-12-13T02:22:07.170Z
+ce657e5a  failed     2026-12-13T02:24:35.597Z  interrupted
+2c2d0c19  succeeded  2026-12-13T02:24:35.610Z
+b107a3ee  succeeded  2026-12-13T10:56:06.288Z
+564cd547  succeeded  2026-12-13T14:48:09.551Z
+b141746d  succeeded  2026-12-13T14:49:03.747Z
+17dac09a  succeeded  2026-12-13T14:49:03.872Z
+80e58080  succeeded  2026-12-13T14:49:04.009Z
+5bf60743  failed     2026-12-13T14:50:52.019Z  not_wav
+7c415061  failed     2026-12-13T14:50:57.454Z  empty
+4c38b3c6  succeeded  2026-12-13T14:51:03.047Z
+c18d6232  failed     2026-12-13T15:10:24.308Z  window_too_large
+3988d860  failed     2026-12-13T15:36:43.728Z  window_too_large
+3427fced  succeeded  2026-12-13T15:37:21.767Z
+6811012c  succeeded  2026-12-13T15:37:33.597Z
+9b1d9eea  failed     2026-12-13T15:37:44.631Z  window_too_large
+24298e99  failed     2026-12-13T15:43:12.667Z  window_too_large
+b2ec7441  failed     2026-12-13T15:43:20.531Z  window_too_large
+c6fc1610  succeeded  2026-12-13T15:48:46.108Z
+98f0dc7d  succeeded  2026-12-13T15:50:30.631Z
+db0d2cde  succeeded  2026-12-13T15:50:30.649Z
+a895cfa9  succeeded  2026-12-13T15:50:30.684Z
+c36e24f7  succeeded  2026-12-13T15:50:30.695Z
+3cce35fc  succeeded  2026-12-13T15:53:36.673Z
+851498a1  succeeded  2026-12-13T15:53:36.690Z
+d484f88d  succeeded  2026-12-13T15:53:36.696Z
+235a065c  succeeded  2026-12-13T15:53:36.711Z
+03b6efed  succeeded  2026-12-13T15:54:17.873Z
+cc4f0f4a  succeeded  2026-12-13T15:54:17.889Z
+216974eb  succeeded  2026-12-13T15:54:17.897Z
+e1bc8c48  failed     2026-12-13T15:55:08.731Z  interrupted
+36ef1a99  succeeded  2026-12-13T15:55:08.751Z
+1800ef0e  succeeded  2026-12-13T15:55:51.425Z
+b643bc84  failed     2026-12-13T15:58:09.430Z  internal_error
+6627271b  succeeded  2026-12-13T15:58:09.462Z
+
+всего показано: 75, running сейчас: 0
+
+
+
+
+
+
+
+
+11:
+❯ setenv TEST_DELAY_MS 10000
+node tools/lab.mjs submit --count 2
+sleep 1; node tools/lab.mjs list | tail -3
+exit                                   # закрой SSH-сессию совсем
+[sudo] password for b4bah:
+MAX_CONCURRENCY=1
+JOB_TIMEOUT_MS=120000
+TEST_DELAY_MS=10000
+16:00:24.393  202  41d19e68-3d85-4000-bf7e-7e023962871b  queued
+16:00:24.408  202  b75b99ac-a665-43cd-9fce-f234ded3286d  queued
+b75b99ac  queued     2026-12-13T16:00:24.405Z
+
+всего показано: 79, running сейчас: 1
+Connection to filelab closed.
+❯ cd ~/filelab && node tools/lab.mjs list
+fd850759  succeeded  2026-12-11T20:02:19.203Z
+10308c26  succeeded  2026-12-11T21:17:55.384Z
+2f36cb44  succeeded  2026-12-11T21:36:08.214Z
+b14f96af  failed     2026-12-11T21:50:17.942Z  not_wav
+db806b03  failed     2026-12-11T21:51:26.828Z  empty
+32ae836f  succeeded  2026-12-11T21:51:54.546Z
+e0cfd949  succeeded  2026-12-11T21:58:51.845Z
+6784a2bf  succeeded  2026-12-11T21:58:51.868Z
+ce038f19  succeeded  2026-12-11T21:58:51.882Z
+a6f28d3b  succeeded  2026-12-11T21:58:51.903Z
+b2614fa8  succeeded  2026-12-11T21:59:50.937Z
+d18daa53  succeeded  2026-12-11T21:59:50.958Z
+6eacbb4c  succeeded  2026-12-11T21:59:50.970Z
+04579b4a  succeeded  2026-12-11T21:59:50.983Z
+5d0bbcd9  succeeded  2026-12-11T22:06:33.115Z
+0f058f8e  succeeded  2026-12-11T22:06:33.133Z
+1f0690e6  succeeded  2026-12-11T22:06:33.145Z
+fd65e6f3  succeeded  2026-12-11T22:08:54.705Z
+38ed49f0  succeeded  2026-12-11T22:08:54.726Z
+bb9a3e44  succeeded  2026-12-11T22:37:59.508Z
+54f8c822  succeeded  2026-12-11T22:37:59.544Z
+0b06c37a  succeeded  2026-12-11T22:47:33.300Z
+13da1a39  succeeded  2026-12-11T22:50:31.889Z
+4f95f993  succeeded  2026-12-11T22:50:31.914Z
+73f429fb  succeeded  2026-12-11T23:04:39.403Z
+f17e8dad  succeeded  2026-12-11T23:04:39.438Z
+4420bc01  succeeded  2026-12-11T23:45:41.056Z
+8a176373  succeeded  2026-12-12T23:46:42.230Z
+56970395  succeeded  2026-12-12T23:46:42.258Z
+d5e833c7  succeeded  2026-12-12T23:47:21.358Z
+36017695  succeeded  2026-12-12T23:47:21.382Z
+96d0fe97  succeeded  2026-12-12T23:47:55.387Z
+5a4fd702  succeeded  2026-12-12T23:47:55.406Z
+a526b6a2  succeeded  2026-12-12T23:50:11.530Z
+7df012ea  succeeded  2026-12-12T23:50:11.547Z
+2d92095b  succeeded  2026-12-12T23:52:01.012Z
+8f1bc643  succeeded  2026-12-12T23:52:01.037Z
+269ab157  succeeded  2026-12-13T02:19:15.320Z
+cf3e7cd7  succeeded  2026-12-13T02:19:15.349Z
+7dd4c79d  succeeded  2026-12-13T02:22:07.145Z
+ad19d122  succeeded  2026-12-13T02:22:07.170Z
+ce657e5a  failed     2026-12-13T02:24:35.597Z  interrupted
+2c2d0c19  succeeded  2026-12-13T02:24:35.610Z
+b107a3ee  succeeded  2026-12-13T10:56:06.288Z
+564cd547  succeeded  2026-12-13T14:48:09.551Z
+b141746d  succeeded  2026-12-13T14:49:03.747Z
+17dac09a  succeeded  2026-12-13T14:49:03.872Z
+80e58080  succeeded  2026-12-13T14:49:04.009Z
+5bf60743  failed     2026-12-13T14:50:52.019Z  not_wav
+7c415061  failed     2026-12-13T14:50:57.454Z  empty
+4c38b3c6  succeeded  2026-12-13T14:51:03.047Z
+c18d6232  failed     2026-12-13T15:10:24.308Z  window_too_large
+3988d860  failed     2026-12-13T15:36:43.728Z  window_too_large
+3427fced  succeeded  2026-12-13T15:37:21.767Z
+6811012c  succeeded  2026-12-13T15:37:33.597Z
+9b1d9eea  failed     2026-12-13T15:37:44.631Z  window_too_large
+24298e99  failed     2026-12-13T15:43:12.667Z  window_too_large
+b2ec7441  failed     2026-12-13T15:43:20.531Z  window_too_large
+c6fc1610  succeeded  2026-12-13T15:48:46.108Z
+98f0dc7d  succeeded  2026-12-13T15:50:30.631Z
+db0d2cde  succeeded  2026-12-13T15:50:30.649Z
+a895cfa9  succeeded  2026-12-13T15:50:30.684Z
+c36e24f7  succeeded  2026-12-13T15:50:30.695Z
+3cce35fc  succeeded  2026-12-13T15:53:36.673Z
+851498a1  succeeded  2026-12-13T15:53:36.690Z
+d484f88d  succeeded  2026-12-13T15:53:36.696Z
+235a065c  succeeded  2026-12-13T15:53:36.711Z
+03b6efed  succeeded  2026-12-13T15:54:17.873Z
+cc4f0f4a  succeeded  2026-12-13T15:54:17.889Z
+216974eb  succeeded  2026-12-13T15:54:17.897Z
+e1bc8c48  failed     2026-12-13T15:55:08.731Z  interrupted
+36ef1a99  succeeded  2026-12-13T15:55:08.751Z
+1800ef0e  succeeded  2026-12-13T15:55:51.425Z
+b643bc84  failed     2026-12-13T15:58:09.430Z  internal_error
+6627271b  succeeded  2026-12-13T15:58:09.462Z
+1012e0e1  succeeded  2026-12-13T15:59:55.815Z
+73e66c43  failed     2026-12-13T15:59:55.838Z  internal_error
+41d19e68  succeeded  2026-12-13T16:00:24.383Z
+b75b99ac  succeeded  2026-12-13T16:00:24.405Z
+
+всего показано: 79, running сейчас: 0
+
+
+
+final:
+❯ setenv TEST_DELAY_MS 0
+setenv MAX_CONCURRENCY 1
+cat /opt/filelab/VERSION; curl -s localhost/api/health          # одна и та же версия
+cat /opt/filelab/COMMIT
+( cd /opt/filelab && sha256sum -c SHA256SUMS --quiet && echo "суммы сходятся" )
+sudo bash ~/audit-linux.sh | tee ~/evidence/audit.txt     # из комплекта преподавателя (scp на VM)
+sudo systemctl is-enabled ssh ssh.socket                 # доступ проверяющего после перезагрузки
+zsh: command not found: setenv
+zsh: command not found: setenv
+───────┬──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       │ File: /opt/filelab/VERSION
+───────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   1   │ 0.3.1
+───────┴──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+{"status":"ok","version":"0.3.1","topic":"13"}───────┬──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       │ File: /opt/filelab/COMMIT
+───────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   1   │ fe2d52c004d2ba09845a98931bedb845666e2408
+───────┴──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+суммы сходятся
+[sudo] password for b4bah:
+
+## Time and account
+2026-12-13T16:02:29Z
+uid=0(root) gid=0(root) groups=0(root)
+
+## OS and runtime
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.5 LTS (Noble Numbat)"
+VERSION_CODENAME=noble
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=noble
+LOGO=ubuntu-logo
+x86_64
+v24.22.3
+
+## Paths and version
+drwxr-xr-x 5 root    root    4096 Dec 12 15:28 /opt/filelab
+drwxr-x--- 4 filelab filelab 4096 Dec 13 15:58 /var/lib/filelab
+drwxr-xr-x 2 root    root    4096 Dec 12 15:28 /var/www/filelab
+0.3.1
+/opt/filelab/server.mjs readable=yes writable=yes
+/opt/filelab/worker.mjs readable=yes writable=yes
+/var/lib/filelab readable=yes writable=yes
+e340f4748812f5b9a5a94e99a7eede6302d342a7e57601947137f0383fe4fb66  /opt/filelab/server.mjs
+bad7b8aa407da6e08e2a379dd5e654e74e538bf9ab2596961f3d6b889000dae4  /opt/filelab/worker.mjs
+
+## Service effective properties
+
+-- filelab-api --
+Restart=on-failure
+MainPID=708
+ExecStart={ path=/usr/local/bin/node ; argv[]=/usr/local/bin/node --disable-warning=ExperimentalWarning /opt/filelab/server.mjs ; ignore_errors=no ; start_time=[Sun 2026-12-13 15:58:31 UTC] ; stop_time=[n/a] ; pid=708 ; code=(null) ; status=0/0 }
+UMask=0027
+WorkingDirectory=/opt/filelab
+User=filelab
+Group=filelab
+KillMode=control-group
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/etc/systemd/system/filelab-api.service
+UnitFileState=enabled
+
+-- filelab-worker --
+Restart=on-failure
+MainPID=1288
+ExecStart={ path=/usr/local/bin/node ; argv[]=/usr/local/bin/node --disable-warning=ExperimentalWarning /opt/filelab/worker.mjs ; ignore_errors=no ; start_time=[Sun 2026-12-13 16:00:24 UTC] ; stop_time=[n/a] ; pid=1288 ; code=(null) ; status=0/0 }
+UMask=0027
+WorkingDirectory=/opt/filelab
+User=filelab
+Group=filelab
+KillMode=control-group
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/etc/systemd/system/filelab-worker.service
+UnitFileState=enabled
+
+-- nginx --
+Restart=no
+MainPID=889
+ExecStart={ path=/usr/sbin/nginx ; argv[]=/usr/sbin/nginx -g daemon on; master_process on; ; ignore_errors=no ; start_time=[Sun 2026-12-13 15:58:32 UTC] ; stop_time=[Sun 2026-12-13 15:58:32 UTC] ; pid=881 ; code=exited ; status=0 }
+UMask=0022
+WorkingDirectory=
+User=
+Group=
+KillMode=mixed
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/nginx.service
+UnitFileState=enabled
+
+-- ssh --
+Restart=on-failure
+MainPID=884
+ExecStart={ path=/usr/sbin/sshd ; argv[]=/usr/sbin/sshd -D $SSHD_OPTS ; ignore_errors=no ; start_time=[Sun 2026-12-13
+15:58:32 UTC] ; stop_time=[n/a] ; pid=884 ; code=(null) ; status=0/0 }
+UMask=0022
+WorkingDirectory=
+User=
+Group=
+KillMode=process
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/ssh.service
+UnitFileState=enabled
+
+## SSH socket activation
+Listen=0.0.0.0:22 (Stream)
+Listen=[::]:22 (Stream)
+Triggers=ssh.service
+LoadState=loaded
+ActiveState=active
+SubState=running
+UnitFileState=enabled
+A disabled ssh.service can be started by an enabled ssh.socket. Judge boot availability from both units and an actual
+connection after reboot.
+
+## Process identities
+USER         PID    PPID COMMAND
+root           1       0 systemd
+root           2       0 kthreadd
+root           3       2 pool_workqueue_release
+root           4       2 kworker/R-rcu_g
+root           5       2 kworker/R-rcu_p
+root           6       2 kworker/R-slub_
+root           7       2 kworker/R-netns
+root           8       2 kworker/0:0-events
+root           9       2 kworker/0:1-cgroup_release
+root          10       2 kworker/0:0H-kblockd
+root          11       2 kworker/u4:0-ext4-rsv-conversion
+root          12       2 kworker/R-mm_pe
+root          13       2 rcu_tasks_kthread
+root          14       2 rcu_tasks_rude_kthread
+root          15       2 rcu_tasks_trace_kthread
+root          16       2 ksoftirqd/0
+root          17       2 rcu_preempt
+root          18       2 migration/0
+root          19       2 idle_inject/0
+root          20       2 cpuhp/0
+root          21       2 cpuhp/1
+root          22       2 idle_inject/1
+root          23       2 migration/1
+root          24       2 ksoftirqd/1
+root          25       2 kworker/1:0-cgroup_release
+root          26       2 kworker/1:0H-events_highpri
+root          27       2 kworker/u5:0-events_power_efficient
+root          28       2 kworker/u6:0-events_unbound
+root          29       2 kdevtmpfs
+root          30       2 kworker/R-inet_
+root          31       2 kauditd
+root          32       2 khungtaskd
+root          33       2 oom_reaper
+root          34       2 kworker/u5:1-flush-8:0
+root          35       2 kworker/R-write
+root          36       2 kworker/u5:2-events_unbound
+root          37       2 kcompactd0
+root          38       2 ksmd
+root          39       2 kworker/1:1-cgroup_free
+root          40       2 khugepaged
+root          41       2 kworker/R-kinte
+root          42       2 kworker/R-kbloc
+root          43       2 kworker/R-blkcg
+root          44       2 irq/9-acpi
+root          45       2 kworker/R-tpm_d
+root          46       2 kworker/R-ata_s
+root          47       2 kworker/R-md
+root          48       2 kworker/R-md_bi
+root          49       2 kworker/R-edac-
+root          50       2 kworker/R-devfr
+root          51       2 watchdogd
+root          52       2 kworker/u6:1-events_unbound
+root          53       2 kworker/R-quota
+root          54       2 kworker/1:1H-kblockd
+root          55       2 kswapd0
+root          56       2 ecryptfs-kthread
+root          57       2 kworker/R-kthro
+root          58       2 kworker/R-acpi_
+root          59       2 scsi_eh_0
+root          60       2 kworker/R-scsi_
+root          61       2 scsi_eh_1
+root          62       2 kworker/R-scsi_
+root          63       2 kworker/u4:1
+root          64       2 kworker/u5:3-events_power_efficient
+root          65       2 kworker/u5:4-writeback
+root          66       2 kworker/R-mld
+root          67       2 kworker/R-ipv6_
+root          74       2 kworker/R-kstrp
+root          76       2 kworker/0:1H-kblockd
+root          77       2 kworker/1:2-cgwb_release
+root          78       2 kworker/u7:0
+root          79       2 kworker/u8:0
+root          80       2 kworker/u9:0
+root          82       2 kworker/u6:2-flush-8:0
+root          86       2 kworker/R-crypt
+root          87       2 kworker/1:3-events
+root          96       2 kworker/R-charg
+root         145       2 kworker/0:2-cgroup_free
+root         161       2 scsi_eh_2
+root         162       2 kworker/R-scsi_
+root         171       2 kworker/0:3-events
+root         199       2 kworker/R-raid5
+root         239       2 jbd2/sda2-8
+root         240       2 kworker/R-ext4-
+root         306       1 systemd-journal
+root         329       2 kworker/R-kmpat
+root         330       2 kworker/R-kmpat
+root         349       2 kworker/0:4-events
+root         358       1 multipathd
+root         371       1 systemd-udevd
+root         400       2 psimon
+systemd+     451       1 systemd-network
+systemd+     493       1 systemd-resolve
+systemd+     497       1 systemd-timesyn
+root         514       2 kworker/u6:3-events_power_efficient
+root         555       2 kworker/0:2H
+root         618       2 irq/18-vmwgfx
+root         619       2 kworker/R-ttm
+message+     643       1 dbus-daemon
+root         654       2 kworker/R-cfg80
+polkitd      668       1 polkitd
+root         673       1 snapd
+root         683       1 systemd-logind
+root         691       1 tailscaled
+root         693       1 udisksd
+syslog       700       1 rsyslogd
+filelab      708       1 MainThread
+root         719       1 unattended-upgr
+root         766       1 ModemManager
+root         868       1 cron
+root         884       1 sshd
+root         889       1 nginx
+www-data     890     889 nginx
+www-data     891     889 nginx
+root         903       1 agetty
+root         976       2 kworker/u6:4-events_unbound
+filelab     1288       1 MainThread
+root        1336     884 sshd
+root        1339       2 psimon
+b4bah       1341       1 systemd
+root        1342       2 kworker/1:4
+b4bah       1343    1341 (sd-pam)
+b4bah       1408    1336 sshd
+b4bah       1409    1408 zsh
+b4bah       1413       1 zsh
+b4bah       1429       1 zsh
+b4bah       1431       1 zsh
+b4bah       1432    1413 gitstatusd-linu
+root        1550    1409 sudo
+b4bah       1551    1409 tee
+root        1552    1550 sudo
+root        1553    1552 bash
+root        1567    1553 ps
+
+## Listening TCP ports
+State  Recv-Q Send-Q                          Local Address:Port  Peer Address:PortProcess
+
+LISTEN 0      4096                            127.0.0.53%lo:53         0.0.0.0:*    users:(("systemd-resolve",pid=493,fd=15))
+LISTEN 0      511                                 127.0.0.1:3000       0.0.0.0:*    users:(("MainThread",pid=708,fd=24))
+LISTEN 0      511                                   0.0.0.0:80         0.0.0.0:*    users:(("nginx",pid=891,fd=5),("nginx",pid=890,fd=5),("nginx",pid=889,fd=5))
+LISTEN 0      4096                                  0.0.0.0:22         0.0.0.0:*    users:(("sshd",pid=884,fd=3),("systemd",pid=1,fd=87))
+LISTEN 0      4096                 100.103.21.17%tailscale0:49745      0.0.0.0:*    users:(("tailscaled",pid=691,fd=22))
+LISTEN 0      4096                               127.0.0.54:53         0.0.0.0:*    users:(("systemd-resolve",pid=493,fd=17))
+LISTEN 0      4096   [fd7a:115c:a1e0::c42c:1512]%tailscale0:61898         [::]:*    users:(("tailscaled",pid=691,fd=23))
+LISTEN 0      4096                                     [::]:22            [::]:*    users:(("sshd",pid=884,fd=4),("systemd",pid=1,fd=88))
+
+## Application health on VM loopback
+{"status":"ok","version":"0.3.1","topic":"13"}
+
+## Recent application journals only
+Dec 13 15:55:14 ubuntu-server node[15627]: {"ts":"2026-12-13T15:55:14.452Z","event":"worker.recovered","interrupted":1}
+Dec 13 15:55:14 ubuntu-server node[15627]: {"ts":"2026-12-13T15:55:14.453Z","event":"worker.started","pid":15627,"version":"0.3.1","maxConcurrency":1,"jobTimeoutMs":120000}
+Dec 13 15:55:14 ubuntu-server node[15627]: {"ts":"2026-12-13T15:55:14.461Z","event":"job.started","jobId":"36ef1a99-21a0-4250-948c-d27262dd06d0","pid":15634,"queueWaitMs":5710,"testDelayMs":8000}
+Dec 13 15:55:22 ubuntu-server node[15627]: {"ts":"2026-12-13T15:55:22.596Z","event":"job.succeeded","jobId":"36ef1a99-21a0-4250-948c-d27262dd06d0","pid":15634,"runMs":8135,"results":["envelope.json","waveform.svg"]}
+Dec 13 15:55:51 ubuntu-server systemd[1]: Stopping filelab-worker.service - filelab обработчик очереди (тема 13)...
+Dec 13 15:55:51 ubuntu-server node[15627]: {"ts":"2026-12-13T15:55:51.174Z","event":"worker.stopping","signal":"SIGTERM","running":0}
+Dec 13 15:55:51 ubuntu-server node[15627]: {"ts":"2026-12-13T15:55:51.174Z","event":"worker.stopped"}
+Dec 13 15:55:51 ubuntu-server systemd[1]: filelab-worker.service: Deactivated successfully.
+Dec 13 15:55:51 ubuntu-server systemd[1]: Stopped filelab-worker.service - filelab обработчик очереди (тема 13).
+Dec 13 15:55:51 ubuntu-server systemd[1]: Started filelab-worker.service - filelab обработчик очереди (тема 13).
+Dec 13 15:55:51 ubuntu-server node[15672]: {"ts":"2026-12-13T15:55:51.253Z","event":"worker.recovered","interrupted":0}
+Dec 13 15:55:51 ubuntu-server systemd[1]: Stopping filelab-worker.service - filelab обработчик очереди (тема 13)...
+Dec 13 15:55:51 ubuntu-server node[15672]: {"ts":"2026-12-13T15:55:51.255Z","event":"worker.started","pid":15672,"version":"0.3.1","maxConcurrency":1,"jobTimeoutMs":120000}
+Dec 13 15:55:51 ubuntu-server node[15672]: {"ts":"2026-12-13T15:55:51.256Z","event":"worker.stopping","signal":"SIGTERM","running":0}
+Dec 13 15:55:51 ubuntu-server node[15672]: {"ts":"2026-12-13T15:55:51.256Z","event":"worker.stopped"}
+Dec 13 15:55:51 ubuntu-server systemd[1]: filelab-worker.service: Deactivated successfully.
+Dec 13 15:55:51 ubuntu-server systemd[1]: Stopped filelab-worker.service - filelab обработчик очереди (тема 13).
+Dec 13 15:55:51 ubuntu-server systemd[1]: Started filelab-worker.service - filelab обработчик очереди (тема 13).
+Dec 13 15:55:51 ubuntu-server node[15691]: {"ts":"2026-12-13T15:55:51.335Z","event":"worker.recovered","interrupted":0}
+Dec 13 15:55:51 ubuntu-server node[15691]: {"ts":"2026-12-13T15:55:51.337Z","event":"worker.started","pid":15691,"version":"0.3.1","maxConcurrency":1,"jobTimeoutMs":120000}
+Dec 13 15:55:51 ubuntu-server node[667]: {"ts":"2026-12-13T15:55:51.426Z","event":"job.accepted","jobId":"1800ef0e-42ff-4dde-b123-d9962acbafac","bytes":160044,"windowFrames":80}
+Dec 13 15:55:51 ubuntu-server node[15691]: {"ts":"2026-12-13T15:55:51.843Z","event":"job.started","jobId":"1800ef0e-42ff-4dde-b123-d9962acbafac","pid":15708,"queueWaitMs":418,"testDelayMs":5000}
+Dec 13 15:55:52 ubuntu-server systemd[1]: Stopping filelab-api.service - filelab API (тема 13: огибающая звуковой записи)...
+Dec 13 15:55:52 ubuntu-server node[667]: {"ts":"2026-12-13T15:55:52.478Z","event":"api.stopping","signal":"SIGTERM"}
+Dec 13 15:55:52 ubuntu-server systemd[1]: filelab-api.service: Deactivated successfully.
+Dec 13 15:55:52 ubuntu-server systemd[1]: Stopped filelab-api.service - filelab API (тема 13: огибающая звуковой записи).
+Dec 13 15:55:52 ubuntu-server systemd[1]: filelab-api.service: Consumed 18.342s CPU time.
+Dec 13 15:55:52 ubuntu-server systemd[1]: Started filelab-api.service - filelab API (тема 13: огибающая звуковой записи).
+Dec 13 15:55:52 ubuntu-server node[15724]: {"ts":"2026-12-13T15:55:52.757Z","event":"api.listening","host":"127.0.0.1","port":3000,"version":"0.3.1","pid":15724}
+Dec 13 15:55:56 ubuntu-server node[15691]: {"ts":"2026-12-13T15:55:56.961Z","event":"job.succeeded","jobId":"1800ef0e-42ff-4dde-b123-d9962acbafac","pid":15708,"runMs":5119,"results":["envelope.json","waveform.svg"]}
+Dec 13 15:58:09 ubuntu-server systemd[1]: Stopping filelab-worker.service - filelab обработчик очереди (тема 13)...
+Dec 13 15:58:09 ubuntu-server node[15691]: {"ts":"2026-12-13T15:58:09.228Z","event":"worker.stopping","signal":"SIGTERM","running":0}
+Dec 13 15:58:09 ubuntu-server node[15691]: {"ts":"2026-12-13T15:58:09.228Z","event":"worker.stopped"}
+Dec 13 15:58:09 ubuntu-server systemd[1]: filelab-worker.service: Deactivated successfully.
+Dec 13 15:58:09 ubuntu-server systemd[1]: Stopped filelab-worker.service - filelab обработчик очереди (тема 13).
+Dec 13 15:58:09 ubuntu-server systemd[1]: Started filelab-worker.service - filelab обработчик очереди (тема 13).
+Dec 13 15:58:09 ubuntu-server node[15766]: {"ts":"2026-12-13T15:58:09.333Z","event":"worker.recovered","interrupted":0}
+Dec 13 15:58:09 ubuntu-server node[15766]: {"ts":"2026-12-13T15:58:09.335Z","event":"worker.started","pid":15766,"version":"0.3.1","maxConcurrency":1,"jobTimeoutMs":120000}
+Dec 13 15:58:09 ubuntu-server node[15724]: {"ts":"2026-12-13T15:58:09.431Z","event":"job.accepted","jobId":"b643bc84-622c-4247-9fef-00683bf4f43d","bytes":160044,"windowFrames":80}
+Dec 13 15:58:09 ubuntu-server node[15724]: {"ts":"2026-12-13T15:58:09.462Z","event":"job.accepted","jobId":"6627271b-c683-4cda-a816-c9b4858b37c0","bytes":160044,"windowFrames":80}
+Dec 13 15:58:09 ubuntu-server node[15766]: {"ts":"2026-12-13T15:58:09.844Z","event":"job.started","jobId":"b643bc84-622c-4247-9fef-00683bf4f43d","pid":15787,"queueWaitMs":414,"testDelayMs":20000}
+Dec 13 15:58:11 ubuntu-server systemd[1]: Stopping filelab-api.service - filelab API (тема 13: огибающая звуковой записи)...
+Dec 13 15:58:11 ubuntu-server node[15766]: {"ts":"2026-12-13T15:58:11.992Z","event":"worker.stopping","signal":"SIGTERM","running":1}
+Dec 13 15:58:11 ubuntu-server systemd[1]: Stopping filelab-worker.service - filelab обработчик очереди (тема 13)...
+Dec 13 15:58:11 ubuntu-server node[15724]: {"ts":"2026-12-13T15:58:11.998Z","event":"api.stopping","signal":"SIGTERM"}
+Dec 13 15:58:12 ubuntu-server node[15766]: {"ts":"2026-12-13T15:58:12.109Z","event":"job.child_crashed","jobId":"b643bc84-622c-4247-9fef-00683bf4f43d","pid":15787,"runMs":2266,"exitCode":null,"signal":"SIGTERM","stderr":""}
+Dec 13 15:58:12 ubuntu-server node[15766]: {"ts":"2026-12-13T15:58:12.110Z","event":"job.failed","jobId":"b643bc84-622c-4247-9fef-00683bf4f43d","code":"internal_error","message":"Внутренняя ошибка обработчика","pid":15787,"runMs":2266,"exitCode":null,"signal":"SIGTERM"}
+Dec 13 15:58:12 ubuntu-server node[15766]: {"ts":"2026-12-13T15:58:12.193Z","event":"worker.stopped"}
+Dec 13 15:58:12 ubuntu-server systemd[1]: filelab-api.service: Deactivated successfully.
+Dec 13 15:58:12 ubuntu-server systemd[1]: Stopped filelab-api.service - filelab API (тема 13: огибающая звуковой записи).
+Dec 13 15:58:12 ubuntu-server systemd[1]: filelab-worker.service: Deactivated successfully.
+Dec 13 15:58:12 ubuntu-server systemd[1]: Stopped filelab-worker.service - filelab обработчик очереди (тема 13).
+-- Boot 613374fea04d4384a430d5e5a3114b74 --
+Dec 13 15:58:31 ubuntu-server systemd[1]: Started filelab-api.service - filelab API (тема 13: огибающая звуковой записи).
+Dec 13 15:58:31 ubuntu-server systemd[1]: Started filelab-worker.service - filelab обработчик очереди (тема 13).
+Dec 13 15:58:32 ubuntu-server node[711]: {"ts":"2026-12-13T15:58:32.221Z","event":"worker.recovered","interrupted":0}
+Dec 13 15:58:32 ubuntu-server node[711]: {"ts":"2026-12-13T15:58:32.243Z","event":"worker.started","pid":711,"version":"0.3.1","maxConcurrency":1,"jobTimeoutMs":120000}
+Dec 13 15:58:32 ubuntu-server node[711]: {"ts":"2026-12-13T15:58:32.256Z","event":"job.started","jobId":"6627271b-c683-4cda-a816-c9b4858b37c0","pid":853,"queueWaitMs":22794,"testDelayMs":20000}
+Dec 13 15:58:32 ubuntu-server node[708]: {"ts":"2026-12-13T15:58:32.589Z","event":"api.listening","host":"127.0.0.1","port":3000,"version":"0.3.1","pid":708}
+Dec 13 15:58:52 ubuntu-server node[711]: {"ts":"2026-12-13T15:58:52.382Z","event":"job.succeeded","jobId":"6627271b-c683-4cda-a816-c9b4858b37c0","pid":853,"runMs":20126,"results":["envelope.json","waveform.svg"]}
+Dec 13 15:59:55 ubuntu-server node[708]: {"ts":"2026-12-13T15:59:55.815Z","event":"job.accepted","jobId":"1012e0e1-cce5-462f-bdaa-97e79e3f648f","bytes":160044,"windowFrames":80}
+Dec 13 15:59:55 ubuntu-server node[708]: {"ts":"2026-12-13T15:59:55.838Z","event":"job.accepted","jobId":"73e66c43-6f1c-4851-87e9-58bac212047e","bytes":160044,"windowFrames":80}
+Dec 13 15:59:56 ubuntu-server node[711]: {"ts":"2026-12-13T15:59:56.076Z","event":"job.started","jobId":"1012e0e1-cce5-462f-bdaa-97e79e3f648f","pid":1137,"queueWaitMs":261,"testDelayMs":20000}
+Dec 13 16:00:16 ubuntu-server node[711]: {"ts":"2026-12-13T16:00:16.183Z","event":"job.succeeded","jobId":"1012e0e1-cce5-462f-bdaa-97e79e3f648f","pid":1137,"runMs":20106,"results":["envelope.json","waveform.svg"]}
+Dec 13 16:00:16 ubuntu-server node[711]: {"ts":"2026-12-13T16:00:16.189Z","event":"job.started","jobId":"73e66c43-6f1c-4851-87e9-58bac212047e","pid":1268,"queueWaitMs":20350,"testDelayMs":20000}
+Dec 13 16:00:24 ubuntu-server node[711]: {"ts":"2026-12-13T16:00:24.182Z","event":"worker.stopping","signal":"SIGTERM","running":1}
+Dec 13 16:00:24 ubuntu-server systemd[1]: Stopping filelab-worker.service - filelab обработчик очереди (тема 13)...
+Dec 13 16:00:24 ubuntu-server node[711]: {"ts":"2026-12-13T16:00:24.185Z","event":"job.child_crashed","jobId":"73e66c43-6f1c-4851-87e9-58bac212047e","pid":1268,"runMs":7997,"exitCode":null,"signal":"SIGTERM","stderr":""}
+Dec 13 16:00:24 ubuntu-server node[711]: {"ts":"2026-12-13T16:00:24.185Z","event":"job.failed","jobId":"73e66c43-6f1c-4851-87e9-58bac212047e","code":"internal_error","message":"Внутренняя ошибка обработчика","pid":1268,"runMs":7997,"exitCode":null,"signal":"SIGTERM"}
+Dec 13 16:00:24 ubuntu-server node[711]: {"ts":"2026-12-13T16:00:24.233Z","event":"worker.stopped"}
+Dec 13 16:00:24 ubuntu-server systemd[1]: filelab-worker.service: Deactivated successfully.
+Dec 13 16:00:24 ubuntu-server systemd[1]: Stopped filelab-worker.service - filelab обработчик очереди (тема 13).
+Dec 13 16:00:24 ubuntu-server systemd[1]: Started filelab-worker.service - filelab обработчик очереди (тема 13).
+Dec 13 16:00:24 ubuntu-server node[1288]: {"ts":"2026-12-13T16:00:24.310Z","event":"worker.recovered","interrupted":0}
+Dec 13 16:00:24 ubuntu-server node[1288]: {"ts":"2026-12-13T16:00:24.311Z","event":"worker.started","pid":1288,"version":"0.3.1","maxConcurrency":1,"jobTimeoutMs":120000}
+Dec 13 16:00:24 ubuntu-server node[708]: {"ts":"2026-12-13T16:00:24.384Z","event":"job.accepted","jobId":"41d19e68-3d85-4000-bf7e-7e023962871b","bytes":160044,"windowFrames":80}
+Dec 13 16:00:24 ubuntu-server node[708]: {"ts":"2026-12-13T16:00:24.405Z","event":"job.accepted","jobId":"b75b99ac-a665-43cd-9fce-f234ded3286d","bytes":160044,"windowFrames":80}
+Dec 13 16:00:24 ubuntu-server node[1288]: {"ts":"2026-12-13T16:00:24.821Z","event":"job.started","jobId":"41d19e68-3d85-4000-bf7e-7e023962871b","pid":1305,"queueWaitMs":438,"testDelayMs":10000}
+Dec 13 16:00:35 ubuntu-server node[1288]: {"ts":"2026-12-13T16:00:35.754Z","event":"job.succeeded","jobId":"41d19e68-3d85-4000-bf7e-7e023962871b","pid":1305,"runMs":10932,"results":["envelope.json","waveform.svg"]}
+Dec 13 16:00:35 ubuntu-server node[1288]: {"ts":"2026-12-13T16:00:35.762Z","event":"job.started","jobId":"b75b99ac-a665-43cd-9fce-f234ded3286d","pid":1321,"queueWaitMs":11357,"testDelayMs":10000}
+Dec 13 16:00:46 ubuntu-server node[1288]: {"ts":"2026-12-13T16:00:46.324Z","event":"job.succeeded","jobId":"b75b99ac-a665-43cd-9fce-f234ded3286d","pid":1321,"runMs":10562,"results":["envelope.json","waveform.svg"]}
+An empty journal is NOT VERIFIED: check journal access and whether the services produced records.
+
+## Scope
+No settings changed. No restarts performed. Environment files and private keys were not read.
+A successful snapshot is not proof of code correctness, external access or reboot persistence.
+enabled
+enabled

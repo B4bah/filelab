@@ -20,6 +20,7 @@ function start(script, env) {
   });
   const events = [];
   let buf = '';
+  let stderr = '';
   child.stdout.on('data', (d) => {
     buf += d;
     let i;
@@ -28,6 +29,9 @@ function start(script, env) {
       buf = buf.slice(i + 1);
       try { events.push(JSON.parse(line)); } catch { /* не JSON */ }
     }
+  });
+  child.stderr.on('data', (d) => {
+    if (stderr.length < 16 * 1024) stderr += d.toString();
   });
   const exited = new Promise((resolve) => child.once('exit', resolve));
   return {
@@ -41,7 +45,7 @@ function start(script, env) {
         if (e) return e;
         await sleep(15);
       }
-      throw new Error(`нет события ${name}; было: ${events.map((x) => x.event).join(', ')}`);
+      throw new Error(`нет события ${name}; было: ${events.map((x) => x.event).join(', ')}; stderr: ${stderr.trim().slice(-2000) || '(пусто)'}`);
     },
   };
 }
@@ -100,7 +104,7 @@ async function waitJob(base, id, pred, ms = 10000) {
   }
   throw new Error(`таймаут ожидания задания ${id}, последнее состояние: ${job?.state}`);
 }
-const isFinal = (j) => j.state === 'succeeded' || j.state === 'failed';
+const isFinal = (j) => j?.state === 'succeeded' || j?.state === 'failed';
 
 // Процесс «ушёл», если его нет или он зомби (в контейнере некому его подобрать)
 function isGone(pid) {
@@ -112,6 +116,17 @@ function isGone(pid) {
 }
 
 const T = { timeout: 40000 };
+
+test('systemd даёт worker управлять остановкой дочерних процессов', () => {
+  const service = readFileSync(join(ROOT, 'deploy/filelab-worker.service'), 'utf8');
+  const env = readFileSync(join(ROOT, 'deploy/filelab.env'), 'utf8');
+  assert.match(service, /^KillMode=mixed$/m);
+  const timeoutSec = Number(service.match(/^TimeoutStopSec=(\d+)$/m)?.[1]);
+  const graceMs = Number(env.match(/^SHUTDOWN_GRACE_MS=(\d+)$/m)?.[1]);
+  assert.ok(Number.isFinite(timeoutSec) && Number.isFinite(graceMs));
+  assert.ok(timeoutSec * 1000 > graceMs + 3000,
+    'TimeoutStopSec должен покрывать grace period worker и его ожидание завершения дочерних процессов');
+});
 
 // ---------- тесты ----------
 
@@ -251,8 +266,9 @@ async function runConcurrency(limit) {
     let maxRunning = 0;
     for (;;) {
       const { jobs } = await (await fetch(`${e.base}/api/jobs`)).json();
-      maxRunning = Math.max(maxRunning, jobs.filter((j) => j.state === 'running').length);
-      if (jobs.every(isFinal)) break;
+      const byId = new Map(jobs.map((job) => [job.id, job]));
+      maxRunning = Math.max(maxRunning, ids.filter((id) => byId.get(id)?.state === 'running').length);
+      if (ids.every((id) => isFinal(byId.get(id)))) break;
       await sleep(15);
     }
     const jobs = await Promise.all(ids.map((id) => getJob(e.base, id)));

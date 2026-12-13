@@ -13,8 +13,10 @@ Restart=on-failure
 RestartSec=3
 # Обработчик ждёт SHUTDOWN_GRACE_MS (8 с) и доубивает детей (до 3 с): TimeoutStopSec должен быть больше
 TimeoutStopSec=15
-# При остановке или падении службы systemd убивает всю её группу, включая дочерние процессы обработки
-KillMode=control-group
+# SIGTERM сначала получает worker: он даёт заданиям время завершиться, затем сам
+# помечает оставшиеся как interrupted и завершает дочерние процессы.
+# После TimeoutStopSec systemd принудительно завершит всю оставшуюся cgroup.
+KillMode=mixed
 UMask=0027
 
 NoNewPrivileges=true
